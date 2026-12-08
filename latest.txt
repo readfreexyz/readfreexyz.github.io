@@ -1,6 +1,6 @@
 read-free-release 1
-version=0.26.4
-zip=read-free-0.26.4.zip
-sha256=7ad939544cdf11fbabdafce2586942409a72b96bc8c074161d08e047997f2162
-size=219820
-date=2026-11-27T06:17:05Z
+version=0.26.5
+zip=read-free-0.26.5.zip
+sha256=4bcd926f7bbd00356dd58d57c56729bd9b490e3bb4ed10fd160e6a0b22df71d6
+size=221551
+date=2026-12-08T14:20:58Z

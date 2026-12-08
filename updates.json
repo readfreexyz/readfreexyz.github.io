@@ -3,9 +3,9 @@
     "read-free@readfree.xyz": {
       "updates": [
         {
-          "version": "0.26.4",
-          "update_link": "https://readfree.xyz/read-free-0.26.4.xpi",
-          "update_hash": "sha256:4c55dac85e1e2c4f971bd868aff28c849e24b8d6327e45e0003a4b55bac31038",
+          "version": "0.26.5",
+          "update_link": "https://readfree.xyz/read-free-0.26.5.xpi",
+          "update_hash": "sha256:210b0aef4f38786b97fd177f896cfddc06f433a146957ee623da62c0495b3b7d",
           "applications": {
             "gecko": {
               "strict_min_version": "140.0"
