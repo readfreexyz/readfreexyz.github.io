@@ -26,7 +26,8 @@
 set -eu
 umask 022
 
-# Where releases are published, tried in order: the site, then mirrors. https, ending in /,
+# Where releases are published, all asked (the first that has the newest is used): the site, then
+# mirrors. https, ending in /,
 # separated by spaces. The same list as RELEASE_URLS in extension/src/settings.js.
 RELEASE_URLS='https://readfree.xyz/ https://readfreexyz.github.io/'
 # The release key's public half, as an allowed_signers line (tools/release.sh keygen writes it).
@@ -152,8 +153,10 @@ cleanup() {
   return 0
 }
 
-# Check the release addresses in turn; the first signed answer says what the newest release is.
-# Install it if it's newer than the one here. Returns 1 if nothing answered.
+# Ask every release address; the newest signed release any of them has is the newest there is
+# (one that's behind, or in the wrong hands, can't hold back a newer one at another). Install it
+# if it's newer than the one here, from the first address that has it. Returns 1 if nothing
+# answered.
 update() {
   configured
   mkdir -p "$BASE" "$LOGDIR"
@@ -166,12 +169,27 @@ update() {
   RELEASE="$WORK/release"
   NEW="$WORK/extension"
   current=$(installed)
+  newest=''
+  offers='' # version|address, for each address that answered
   for url in $RELEASE_URLS; do
     describe "$url" || continue
-    if ! newer "$version" "${current:-0}"; then
-      chat "up to date (${current})"
-      return 0
-    fi
+    offers="$offers $version|$url"
+    if [ -z "$newest" ] || newer "$version" "$newest"; then newest=$version; fi
+  done
+  if [ -z "$newest" ]; then
+    trail
+    stamp "no release address gave a signed release"
+    return 1
+  fi
+  if ! newer "$newest" "${current:-0}"; then
+    chat "up to date (${current})"
+    return 0
+  fi
+  for offer in $offers; do
+    [ "${offer%%|*}" = "$newest" ] || continue
+    url=${offer#*|}
+    # Asked again: its description was set aside for the next address's
+    describe "$url" && [ "$version" = "$newest" ] || continue
     unpack "$url" || continue
     if [ -d "$EXT" ]; then
       mv "$EXT" "$WORK/old" || { trail; stamp "couldn't move $EXT aside; kept $current"; return 1; }
@@ -189,7 +207,7 @@ update() {
     return 0
   done
   trail
-  stamp "no release address gave a signed release"
+  stamp "couldn't get $newest from any release address; kept ${current:-nothing}"
   return 1
 }
 

@@ -29,7 +29,8 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-# Where releases are published, tried in order: the site, then mirrors. https, ending in /,
+# Where releases are published, all asked (the first that has the newest is used): the site, then
+# mirrors. https, ending in /,
 # separated by spaces. tools/release.sh writes in website/install.sh's list (RELEASE_URLS there).
 $RELEASE_URLS = 'https://readfree.xyz/ https://readfreexyz.github.io/'
 # The release key's public half, as an allowed_signers line. tools/release.sh writes in
@@ -244,8 +245,10 @@ function Take-Lock {
   return $false
 }
 
-# Asks the release addresses in turn; the first signed answer says what the newest release is.
-# Installs it if it's newer than the one here. Returns 0, or 1 if nothing answered or it failed.
+# Asks every release address; the newest signed release any of them has is the newest there is
+# (one that's behind, or in the wrong hands, can't hold back a newer one at another). Installs it
+# if it's newer than the one here, from the first address that has it. Returns 0, or 1 if nothing
+# answered or it failed.
 function Update-ReadFree {
   Configured
   New-Item -ItemType Directory -Force -Path $Base | Out-Null
@@ -261,9 +264,20 @@ function Update-ReadFree {
     $script:Release = Join-Path $script:Work 'release'
     $script:New = Join-Path $script:Work 'extension'
     $current = Installed
+    $newest = ''
+    $offers = @() # the addresses that answered, with their versions
     foreach ($address in @($RELEASE_URLS -split '\s+' | Where-Object { $_ })) {
       if (-not (Describe $address)) { continue }
-      if (-not (Is-Newer $script:Version $current)) { Say "up to date ($current)"; return 0 }
+      $offers += , @($script:Version, $address)
+      if (-not $newest -or (Is-Newer $script:Version $newest)) { $newest = $script:Version }
+    }
+    if (-not $newest) { Record 'no release address gave a signed release'; return 1 }
+    if (-not (Is-Newer $newest $current)) { Say "up to date ($current)"; return 0 }
+    foreach ($offer in $offers) {
+      if ($offer[0] -cne $newest) { continue }
+      $address = $offer[1]
+      # Asked again: its description was set aside for the next address's
+      if (-not (Describe $address) -or $script:Version -cne $newest) { continue }
       if (-not (Unpack $address)) { continue }
       if (Test-Path -LiteralPath $Ext) {
         $old = Join-Path $script:Work 'old'
@@ -280,7 +294,8 @@ function Update-ReadFree {
       Record "updated: $was -> $($script:Version) (from $address)"
       return 0
     }
-    Record 'no release address gave a signed release'
+    $was = if ($current) { $current } else { 'nothing' }
+    Record "couldn't get $newest from any release address; kept $was"
     return 1
   } finally {
     if ($script:Work -and (Test-Path -LiteralPath $script:Work)) { Remove-Item -LiteralPath $script:Work -Recurse -Force -ErrorAction SilentlyContinue }
